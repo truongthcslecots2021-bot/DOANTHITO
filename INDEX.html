@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vòng Quay Thứ Tự Dự Thi STEM</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1c2c 0%, #4a192c 100%);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+            color: #00f2fe;
+            text-shadow: 0 0 10px rgba(0, 242, 254, 0.5);
+        }
+
+        .subtitle {
+            margin-bottom: 25px;
+            color: #ccc;
+            font-size: 1.1rem;
+        }
+
+        .container {
+            display: flex;
+            align-items: flex-start;
+            gap: 40px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 30px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* Khu vực vòng quay */
+        .wheel-area {
+            position: relative;
+            width: 450px;
+            height: 450px;
+        }
+
+        #canvas {
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(0, 242, 254, 0.3);
+            transition: transform 0.1s linear;
+        }
+
+        /* Mũi tên chỉ tâm */
+        .arrow {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #ff0055;
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5));
+            z-index: 10;
+        }
+
+        /* Nút bấm ở giữa */
+        .center-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70px;
+            height: 70px;
+            background: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #1a1c2c;
+            font-weight: bold;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5), 0 0 0 5px rgba(255,255,255,0.2);
+            user-select: none;
+            transition: all 0.2s;
+            border: none;
+        }
+        
+        .center-btn:hover {
+            background: #00f2fe;
+            color: #fff;
+            box-shadow: 0 0 25px #00f2fe, 0 0 0 8px rgba(0, 242, 254, 0.2);
+        }
+
+        .center-btn:disabled {
+            background: #555;
+            color: #aaa;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Bảng hiển thị kết quả */
+        .result-area {
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .box {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .box h3 {
+            margin: 0 0 10px 0;
+            font-size: 1rem;
+            color: #00f2fe;
+            text-transform: uppercase;
+        }
+
+        #current-winner {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #ff0055;
+            text-align: center;
+            min-height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-shadow: 0 0 10px rgba(255, 0, 85, 0.3);
+        }
+
+        ol {
+            margin: 0;
+            padding-left: 20px;
+            color: #ddd;
+        }
+
+        ol li {
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Hiệu ứng pháo hoa chúc mừng */
+        .pyro {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 100;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>BẮT THĂM THỨ TỰ THI ĐẤU</h1>
+    <div class="subtitle">Dành cho các Đội thi Sản phẩm STEM</div>
+
+    <div class="container">
+        <div class="wheel-area">
+            <div class="arrow"></div>
+            <canvas id="canvas" width="450" height="450"></canvas>
+            <button id="spin-btn" class="center-btn" onclick="spin()">QUAY</button>
+        </div>
+
+        <div class="result-area">
+            <div class="box">
+                <h3>Vừa quay trúng:</h3>
+                <div id="current-winner">... Sẵn sàng ...</div>
+            </div>
+
+            <div class="box">
+                <h3>Thứ tự dự thi chính thức:</h3>
+                <ol id="result-list"></ol>
+            </div>
+        </div>
+    </div>
+
+    <div id="pyro-container" class="pyro"></div>
+
+    <script>
+        // Khởi tạo danh sách 9 sản phẩm
+        // Thầy/cô có thể đổi tên các sản phẩm ở đây
+        let items = [
+            "Sản phẩm 1", "Sản phẩm 2", "Sản phẩm 3", 
+            "Sản phẩm 4", "Sản phẩm 5", "Sản phẩm 6", 
+            "Sản phẩm 7", "Sản phẩm 8", "Sản phẩm 9"
+        ];
+
+        // Mảng màu sắc rực rỡ cho các ô
+        const colors = [
+            "#FF3366", "#33CCFF", "#FFCC00", "#33FF66", 
+            "#9933FF", "#FF6600", "#00FFCC", "#FF33FF", "#CCFF00"
+        ];
+
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+        const radius = canvas.width / 2;
+        
+        let currentAngle = 0;
+        let isSpinning = false;
+        let orderCount = 1;
+
+        // Hàm vẽ vòng quay
+        function drawWheel() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (items.length === 0) {
+                // Khi hết sản phẩm
+                ctx.fillStyle = "#333";
+                ctx.beginPath();
+                ctx.arc(radius, radius, radius - 10, 0, 2 * Math.PI);
+                ctx.fill();
+                ctx.fillStyle = "#777";
+                ctx.font = "bold 20px Segoe UI";
+                ctx.textAlign = "center";
+                ctx.fillText("ĐÃ HẾT SẢN PHẨM", radius, radius);
+                return;
+            }
+
+            const arcSize = (2 * Math.PI) / items.length;
+
+            for (let i = 0; i < items.length; i++) {
+                const angle = currentAngle + i * arcSize;
+                
+                // Vẽ lát cắt
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.beginPath();
+                ctx.moveTo(radius, radius);
+                ctx.arc(radius, radius, radius - 10, angle, angle + arcSize);
+                ctx.fill();
+                ctx.stroke();
+
+                // Vẽ chữ
+                ctx.save();
+                ctx.translate(radius, radius);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#1a1c2c";
+                ctx.font = "bold 16px Segoe UI";
+                // Đẩy chữ ra gần rìa vòng quay
+                ctx.fillText(items[i], radius - 30, 6); 
+                ctx.restore();
+            }
+            
+            // Vẽ viền tròn ngoài
+            ctx.strokeStyle = "rgba(255,255,255,0.2)";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(radius, radius, radius - 5, 0, 2 * Math.PI);
+            ctx.stroke();
+        }
+
+        // Hàm xử lý khi bấm nút Quay
+        function spin() {
+            if (isSpinning || items.length === 0) return;
+            
+            isSpinning = true;
+            document.getElementById("spin-btn").disabled = true;
+            document.getElementById("current-winner").innerText = "Đang quay...";
+
+            // Tạo các thông số cho vòng quay chạy nhanh và kịch tính
+            const spinRounds = 10 + Math.random() * 5; // Quay từ 10 đến 15 vòng
+            const totalRotation = spinRounds * 2 * Math.PI;
+            const duration = 6000; // Thời gian quay: 6 giây (đủ lâu để hồi hộp)
+            const startTime = performance.now();
+            const startAngle = currentAngle;
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+
+                // Hàm Easing (In-Out Cubic) giúp quay cực nhanh lúc đầu và hãm cực chậm lúc cuối
+                const easeOut = 1 - Math.pow(1 - progress, 3); 
+                
+                currentAngle = startAngle + totalRotation * easeOut;
+                
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    // Khi dừng lại
+                    isSpinning = false;
+                    document.getElementById("spin-btn").disabled = false;
+                    determineWinner();
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Xác định sản phẩm trúng giải (ở góc -90 độ hay đỉnh vòng quay)
+        function determineWinner() {
+            const arcSize = (2 * Math.PI) / items.length;
+            
+            // Chuẩn hóa góc quay về khoảng 0 đến 2*PI
+            let normalizedAngle = currentAngle % (2 * Math.PI);
+            if (normalizedAngle < 0) normalizedAngle += 2 * Math.PI;
+
+            // Tính toán vị trí dừng so với mũi tên ở đỉnh (vị trí 1.5 * PI)
+            let winningIndex = Math.floor((1.5 * Math.PI - normalizedAngle) / arcSize) % items.length;
+            if (winningIndex < 0) winningIndex += items.length;
+
+            const winner = items[winningIndex];
+
+            // Hiển thị người chiến thắng tạm thời
+            document.getElementById("current-winner").innerText = winner;
+
+            // Đưa vào danh sách thứ tự chính thức
+            const list = document.getElementById("result-list");
+            const li = document.createElement("li");
+            li.innerHTML = `Thứ tự <b>${orderCount}</b>: <span style="color: #00f2fe">${winner}</span>`;
+            list.appendChild(li);
+            orderCount++;
+
+            // Loại bỏ sản phẩm đã trúng ra khỏi mảng
+            items.splice(winningIndex, 1);
+
+            // Vẽ lại vòng quay mới (đã mất đi 1 phần)
+            setTimeout(() => {
+                drawWheel();
+                if (items.length === 0) {
+                    document.getElementById("spin-btn").innerText = "XONG";
+                    document.getElementById("spin-btn").disabled = true;
+                    document.getElementById("current-winner").innerText = "ĐÃ HOÀN THÀNH!";
+                    document.getElementById("current-winner").style.color = "#00f2fe";
+                }
+            }, 1000); // Đợi 1 giây để học sinh kịp nhìn kết quả trước khi vòng quay thu gọn lại
+        }
+
+        // Khởi tạo vòng quay lần đầu
+        drawWheel();
+    </script>
+</body>
+</html>
